@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Photobooth Camera</title>
+  <!-- Load Three.js library locally to comply with Chrome Extension Security Policies -->
+  <script src="three.min.js"></script>
+  <script src="OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
+</head>
+
+<style>
+  body,
+  html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: white;
+    font-family: 'Google Sans Flex', sans-serif;
+  }
+
+  /* Brutalist UI Styles */
+  .brutal-border {
+    outline: 4px solid black;
+    border-top: 3px solid white;
+    border-left: 3px solid white;
+    border-bottom: 3px solid #878787;
+    border-right: 3px solid #878787;
+    box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.25);
+    box-sizing: border-box;
+  }
+
+  .btn {
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: black;
+    font-size: 22.64px;
+    background: #D9D9D9;
+    user-select: none;
+  }
+
+  .btn:active:not(.disabled) {
+    border-top: 3px solid #878787;
+    border-left: 3px solid #878787;
+    border-bottom: 3px solid white;
+    border-right: 3px solid white;
+  }
+
+  .btn-blue {
+    background: #006FFF;
+    color: white;
+  }
+
+  .disabled {
+    pointer-events: none;
+    color: #BDBDBD !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* PAGE 1 Responsive Flex Layout */
+  #page-1 {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  header {
+    display: flex;
+    justify-content: flex-end;
+    padding: 25px 40px;
+    gap: 20px;
+    flex-shrink: 0;
+  }
+
+  header .btn {
+    width: 187px;
+    height: 47px;
+  }
+
+  main {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    padding: 0 40px;
+    min-height: 0;
+  }
+
+  .main-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 40px;
+  }
+
+  /* Mode Sidebar */
+  .sidebar {
+    width: 253px;
+    display: flex;
+    flex-direction: column;
+    background: #D9D9D9;
+    flex-shrink: 0;
+    outline: 4px solid black;
+  }
+
+  .modes-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 18px;
+  }
+
+  .mode-btn {
+    height: 106px;
+    background: #D9D9D9;
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .mode-btn img {
+    max-width: 80%;
+    max-height: 80%;
+    object-fit: contain;
+  }
+
+  .mode-highlight {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 4px solid transparent;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+
+  .mode-btn.active .mode-highlight {
+    border-color: blue;
+  }
+
+  .sidebar-title {
+    height: 42px;
+    background: black;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 26.87px;
+    outline: 4px solid black;
+    margin-top: auto;
+  }
+
+  /* Center Camera Column */
+  .center-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .camera-wrapper {
+    width: 693px;
+    height: 488px;
+    background: #D9D9D9;
+    outline: 4px solid black;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: 28px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+
+  .camera-box {
+    width: 650px;
+    height: 433px;
+    background: #FF0000;
+    position: relative;
+  }
+
+  .camera-box video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+  }
+
+  .controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 693px;
+  }
+
+  .controls .btn {
+    width: 187px;
+    height: 47px;
+  }
+
+  #capture-btn {
+    width: 114px;
+    height: 114px;
+    background: #D9D9D9;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    outline: 4px solid black;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  #capture-btn .inner {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: linear-gradient(180deg, #FF0000 0%, #990000 100%);
+    border-radius: 50%;
+    outline: 3px solid white;
+    outline-offset: -1.5px;
+  }
+
+  #capture-btn:active .inner {
+    background: linear-gradient(180deg, #990000 0%, #FF0000 100%);
+  }
+
+  /* Right Photo Gallery */
+  .gallery-box {
+    width: 300px;
+    height: 488px;
+    background: #D9D9D9;
+    flex-shrink: 0;
+    padding: 15px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-content: flex-start;
+  }
+
+  .gallery-box img {
+    width: 125px;
+    height: auto;
+    outline: 4px solid black;
+  }
+
+  /* Marquee Footer */
+  footer {
+    width: 100%;
+    height: 58px;
+    background: #D9D9D9;
+    outline: 4px solid black;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .marquee-content {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 26.87px;
+    color: black;
+    position: absolute;
+    animation: marquee 20s linear infinite;
+  }
+
+  /* Right to Left Looping Marquee */
+  @keyframes marquee {
+    0% {
+      transform: translateX(0%);
+      left: 100%;
+    }
+
+    100% {
+      transform: translateX(-100%);
+      left: 0%;
+    }
+  }
+
+  /* PAGE 2 Layout */
+  #page-2 {
+    width: 100vw;
+    height: 100vh;
+    background: #222;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+    display: none;
+  }
+
+  #canvas-wrapper {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .page-2-ui {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    width: 90%;
+    justify-content: center;
+    gap: 20px;
+    z-index: 100;
+  }
+
+  .page-2-ui button,
+  .page-2-ui label,
+  .page-2-ui select {
+    padding: 15px 30px;
+    font-size: 20px;
+    font-family: 'Google Sans Flex', sans-serif;
+    cursor: pointer;
+    background: white;
+    border: 4px solid black;
+    border-radius: 8px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    outline: none;
+  }
+
+  .page-2-ui button:hover,
+  .page-2-ui label:hover,
+  .page-2-ui select:hover {
+    background: #eee;
+  }
+
+  #share-social-btn {
+    background: #E1306C;
+    color: white;
+  }
+
+  #share-social-btn:hover {
+    background: #c1285c;
+  }
+
+  #back-btn {
+    background: #FF3333;
+    color: white;
+  }
+
+  #back-btn:hover {
+    background: #cc2929;
+  }
+</style>
+
+<body>
+  <!-- PAGE 1: Home/Photobooth -->
+  <div id="page-1">
+    <header>
+      <div class="btn brutal-border">Others</div>
+      <div class="btn btn-blue brutal-border">Sound OFF</div>
+    </header>
+
+    <main>
+      <div class="main-content">
+        <!-- Mode Selection Sidebar -->
+        <div class="sidebar brutal-border">
+          <div class="modes-grid">
+            <div class="mode-btn brutal-border active" data-shape="cube">
+              <img src="https://placehold.co/66x66" />
+              <div class="mode-highlight"></div>
+            </div>
+            <div class="mode-btn brutal-border" data-shape="sphere">
+              <img src="https://placehold.co/101x101" />
+              <div class="mode-highlight"></div>
+            </div>
+            <div class="mode-btn brutal-border" data-shape="pyramid">
+              <img src="https://placehold.co/70x64" />
+              <div class="mode-highlight"></div>
+            </div>
+            <div class="mode-btn brutal-border" data-shape="hemisphere">
+              <img src="https://placehold.co/81x81" />
+              <div class="mode-highlight"></div>
+            </div>
+            <div class="mode-btn brutal-border" data-shape="ellipsoid">
+              <img src="https://placehold.co/63x63" />
+              <div class="mode-highlight"></div>
+            </div>
+            <div class="mode-btn brutal-border" data-shape="icosahedron">
+              <img src="https://placehold.co/84x84" />
+              <div class="mode-highlight"></div>
+            </div>
+          </div>
+          <div id="mode-text-indicator" class="sidebar-title">Cube</div>
+        </div>
+
+        <!-- Camera and Controls -->
+        <div class="center-col">
+          <div class="camera-wrapper brutal-border">
+            <div class="camera-box">
+              <video id="webcam" autoplay playsinline></video>
+            </div>
+          </div>
+          <div class="controls">
+            <div id="reset-btn" class="btn brutal-border disabled">Reset</div>
+            <div id="capture-btn">
+              <div class="inner"></div>
+            </div>
+            <div id="generate-btn" class="btn brutal-border disabled">Generate 3D</div>
+          </div>
+        </div>
+
+        <!-- Thumbnail Gallery -->
+        <div id="thumbnails" class="gallery-box brutal-border"></div>
+      </div>
+    </main>
+
+    <!-- Bottom Banner (Marquee) -->
+    <footer>
+      <div class="marquee-content">
+        Thank you for visiting this website :). If you liked it, check out the other websites through the “Others”
+        button by the developer and don’t forget to buy the developer a coffee :)
+      </div>
+    </footer>
+
+    <!-- Hidden canvas for capturing video frames correctly sized to fit camera red box -->
+    <canvas id="capture-canvas" width="650" height="433" style="display: none;"></canvas>
+  </div>
+
+  <!-- PAGE 2: 3D Output -->
+  <div id="page-2">
+    <div id="canvas-wrapper"></div>
+
+    <!-- UI overlay for page 2 -->
+    <div class="page-2-ui">
+      <button id="download-mp4-btn">📥 Download Video</button>
+      <select id="format-select">
+        <option value="16:9">16:9</option>
+        <option value="9:16">9:16</option>
+        <option value="16:16">16:16</option>
+        <option value="3:4">3:4</option>
+      </select>
+      <button id="floating-btn">Floating: OFF</button>
+      <button id="mini-sphere-btn">Mini Sphere: OFF</button>
+      <input type="file" id="mini-sphere-upload" accept="image/png, image/jpeg" style="display: none;">
+      <button id="speed-btn">Speed 1x</button>
+      <label for="bg-upload-input" id="upload-bg-btn">Upload BG</label>
+      <input type="file" id="bg-upload-input" accept="image/png, image/jpeg" style="display: none;">
+      <button id="share-social-btn" style="display: none;">📱 Share</button>
+      <button id="download-gif-btn">📥 GIF</button>
+      <button id="download-json-btn">📥 JSON</button>
+      <button id="back-btn">⬅ Back</button>
+    </div>
+  </div>
+
+  <script src="Untitled-2.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,22 @@
+{
+    "manifest_version": 3,
+    "name": "3D Photobooth Widget",
+    "version": "1.0",
+    "description": "Floats your interactive 3D photos across all Chrome tabs.",
+    "permissions": [
+        "storage",
+        "unlimitedStorage"
+    ],
+    "content_scripts": [
+        {
+            "matches": [
+                "<all_urls>"
+            ],
+            "js": [
+                "three.min.js",
+                "OrbitControls.js",
+                "content.js"
+            ]
+        }
+    ]
+}
